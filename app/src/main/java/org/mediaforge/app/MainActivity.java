@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     File binaries() throws Exception {
         File d=new File(getFilesDir(),"tools");d.mkdirs();
         for(String n:new String[]{"ffmpeg","ffprobe"}) {
-            File link=new File(d,n);if(!link.exists()){try{Os.unlink(link.getPath());}catch(Exception ignored){}
+            File link=new File(d,n);if(!link.exists()){try{java.nio.file.Files.deleteIfExists(link.toPath());}catch(Exception ignored){}
             Os.symlink(new File(getApplicationInfo().nativeLibraryDir,"lib"+n+".so").getPath(),link.getPath());}
         }return d;
     }
