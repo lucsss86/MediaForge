@@ -1,0 +1,21 @@
+plugins { id 'com.android.application'; id 'com.chaquo.python' }
+android {
+    namespace 'org.mediaforge.app'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'org.mediaforge.app'
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += ['**/libffmpeg.so','**/libffprobe.so'] } }
+}
+chaquopy {
+    defaultConfig {
+        version = '3.11'
+        pip { install 'yt-dlp'; install 'yt-dlp-ejs'; install 'certifi' }
+    }
+    sourceSets { main { srcDir 'src/main/python' } }
+}

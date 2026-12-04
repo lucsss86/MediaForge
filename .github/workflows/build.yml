@@ -1,0 +1,67 @@
+name: Build MediaForge
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install "yt-dlp[default]" pyinstaller
+      - run: python -m unittest discover -s tests
+      - name: Fetch bundled tools
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force bin
+          Invoke-WebRequest https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip -OutFile ff.zip
+          Expand-Archive ff.zip ff
+          Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1 | Copy-Item -Destination bin/ffmpeg.exe
+          Get-ChildItem ff -Recurse -Filter ffprobe.exe | Select-Object -First 1 | Copy-Item -Destination bin/ffprobe.exe
+          Invoke-WebRequest https://github.com/denoland/deno/releases/latest/download/deno-x86_64-pc-windows-msvc.zip -OutFile deno.zip
+          Expand-Archive deno.zip bin
+          bin/ffmpeg.exe -version
+          bin/deno.exe --version
+      - name: Package executable
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name MediaForge --collect-all yt_dlp --collect-all yt_dlp_ejs --add-binary "bin/ffmpeg.exe;bin" --add-binary "bin/ffprobe.exe;bin" --add-binary "bin/deno.exe;bin" desktop.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediaForge-Windows
+          path: dist/MediaForge.exe
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Android native tools
+        run: |
+          sdkmanager "platforms;android-35" "ndk;27.2.12479018"
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          bash scripts/build-native.sh
+      - run: python -m unittest discover -s tests
+      - name: Build APK
+        run: |
+          mkdir -p app/src/main/python
+          cp engine.py app/src/main/python/
+          gradle :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk MediaForge.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediaForge-Android
+          path: MediaForge.apk
+          if-no-files-found: error
